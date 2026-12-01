@@ -1,0 +1,13 @@
+scenario_key,dataset,scenario_id,selected_action,tardiness,energy_proxy,quality_exposure_proxy,safety_exposure_proxy,repair_duration,failure_machine,benchmark,governance_rejection_count,payload_hash
+synthetic:0,synthetic,0,reschedule_only,24.448060930405447,1942.2,0.4,0.0,16.0,3,,1,50082bda040abf1e6e4bc7ba88bd2cbe5f8281d98ffba221cdef8bcc1717128a
+synthetic:2,synthetic,2,bypass,42.10043904297534,1983.788,0.4151,0.0187,17.0,2,,1,4d5175a7feb09f75135a505fb89e6694471be53ecca5ab0afe60929dfc9e9e55
+synthetic:3,synthetic,3,bypass,79.29900000000004,2111.9652,0.4165,0.0204,11.0,3,,1,9c8434182e00cfb667a4cf07fd206a5e4ce5d46d2708b39fd3acb63ca0b3b732
+synthetic:6,synthetic,6,repair_wait,72.87292417276666,2059.6,0.4,0.0,14.0,4,,1,ac75c267273c04db48c2d80c331a337559bbb5f15787a3dab36098cd952b60ea
+synthetic:16,synthetic,16,reschedule_only,150.7403272795638,2169.4,0.4,0.0,19.0,4,,1,493e66aaed5bd8d16a398eadd1558bc971715913258196faef915484a5a45fe2
+synthetic:84,synthetic,84,repair_wait,237.56900000000005,2267.9,0.4,0.0,20.0,1,,1,71948c48dc2e4ab4560f0a0b16ba37a2e56ec713a231b3d49e715276bf08a5b0
+benchmark_derived:0,benchmark_derived,0,bypass,32.215,680.4,0.18,0.0,6.224,0,ft06,0,f66780f3341e7d8eb474f07e7d841761fba9a9a06337f2657771a54638086ab8
+benchmark_derived:19,benchmark_derived,19,reschedule_only,33.01015695417812,680.4,0.18,0.0,7.974,1,ft06,1,35a266fb3fe10c281968d2a6ba74326276eeb7e4d069c77b2013d4514d4001c0
+benchmark_derived:21,benchmark_derived,21,bypass,145.99662264466463,9655.3515,0.2987,0.0072,91.057,4,la01,1,1ab4ec9cd89464396ae526be94aef6f5deae68b8b3d6e3ad6165aa4cb90b5cf3
+benchmark_derived:43,benchmark_derived,43,repair_wait,563.619623100149,13454.8,0.375,0.0,69.813,0,la06,1,eafa36f8cb1bc3c6000fc7a2a0f6b3543bfaa7f62a209226c3a7a84c618429b7
+benchmark_derived:50,benchmark_derived,50,reschedule_only,628.4970000000001,13454.8,0.375,0.0,82.176,2,la06,1,abd8b4cc43bd863f5e57456e2bdbfd438d654721cd186db269e03e9e1c1bdc8e
+benchmark_derived:56,benchmark_derived,56,degraded_mode,560.4970000000001,13454.8,0.375,0.0,42.326,0,la06,0,e114faa6e2a72abbff84b06147d89674f648cb429c577d68c3a8e018fdf37788

@@ -1,0 +1,86 @@
+{
+  "analysis": "paired statistics and sensitivity analysis",
+  "base_weights": {
+    "delay": 0.4,
+    "energy": 0.2,
+    "quality": 0.2,
+    "safety": 0.2
+  },
+  "base_quality_threshold": 0.1,
+  "base_safety_threshold": 0.08,
+  "bootstrap_resamples": 5000,
+  "multiple_testing_correction": "Benjamini-Hochberg FDR across all policy-metric tests",
+  "primary_test": "paired Wilcoxon signed-rank",
+  "secondary_test": "paired t-test",
+  "global_weight_samples": 2000,
+  "weight_profiles": {
+    "manuscript_base": {
+      "delay": 0.4,
+      "energy": 0.2,
+      "quality": 0.2,
+      "safety": 0.2
+    },
+    "equal_weights": {
+      "delay": 0.25,
+      "energy": 0.25,
+      "quality": 0.25,
+      "safety": 0.25
+    },
+    "delay_dominant": {
+      "delay": 0.7,
+      "energy": 0.1,
+      "quality": 0.1,
+      "safety": 0.1
+    },
+    "energy_dominant": {
+      "delay": 0.15,
+      "energy": 0.55,
+      "quality": 0.15,
+      "safety": 0.15
+    },
+    "quality_dominant": {
+      "delay": 0.15,
+      "energy": 0.1,
+      "quality": 0.6,
+      "safety": 0.15
+    },
+    "safety_dominant": {
+      "delay": 0.15,
+      "energy": 0.1,
+      "quality": 0.15,
+      "safety": 0.6
+    },
+    "risk_dominant": {
+      "delay": 0.15,
+      "energy": 0.1,
+      "quality": 0.35,
+      "safety": 0.4
+    }
+  },
+  "quality_threshold_grid": [
+    0.04,
+    0.06,
+    0.08,
+    0.1,
+    0.12,
+    0.15
+  ],
+  "safety_threshold_grid": [
+    0.02,
+    0.04,
+    0.06,
+    0.08,
+    0.1,
+    0.12
+  ],
+  "proxy_action_specific_samples": 2000,
+  "proxy_action_specific_factor_range": [
+    0.5,
+    2.0
+  ],
+  "proxy_action_specific_seed": 20261121,
+  "python": "3.13.5 (main, Jul 15 2026, 20:25:40) [GCC 14.2.0]",
+  "platform": "Linux-6.18.57-x86_64-with-glibc2.41",
+  "numpy": "2.3.5",
+  "pandas": "2.2.3"
+}

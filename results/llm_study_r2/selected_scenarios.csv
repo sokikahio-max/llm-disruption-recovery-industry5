@@ -1,0 +1,13 @@
+scenario_key,dataset,scenario_id,selected_action,tardiness,energy_proxy,quality_exposure_proxy,safety_exposure_proxy,repair_duration,failure_machine,benchmark,governance_rejection_count,payload_hash
+synthetic:0,synthetic,0,reschedule_only,23.764999999999983,1942.2,0.4,0.0,11.0,3,,1,48045a450a5a4a232cd53a2ba7cc516de26e0f4c2bd79d2ae013822526fa3d74
+synthetic:2,synthetic,2,repair_wait,76.71499999999999,1990.1,0.4,0.0,10.0,2,,1,38b2ae16d946cdb66dbe174abbb57638011e4a4146f12d100bd28aeb22266202
+synthetic:4,synthetic,4,bypass,114.565,1863.8,0.4,0.0,19.0,2,,1,7e02af2b3dee3dc7a40a3dd8f62e4d98b08f5edf0f37eb093cf0d9118c4cee54
+synthetic:14,synthetic,14,reschedule_only,47.01299999999999,1935.2,0.4,0.0,24.0,1,,1,6db5616c7c50557c91c653a03bdad69a697c2d381b3c7506ee28f3279b3040fc
+synthetic:28,synthetic,28,bypass,277.82800000000003,2336.4658,0.4664,0.0213,19.0,4,,1,96724b738aab0d60323532df36bbf6e3037b9db697f460a90d3a4182fa895ca0
+synthetic:34,synthetic,34,repair_wait,424.925,2239.0,0.4,0.0,24.0,3,,1,0fdb3f1cda3c2ffd20945c82f331433df378e62b3600f39df0e31cd362f4432f
+benchmark_derived:0,benchmark_derived,0,bypass,32.809999999999995,680.4,0.18,0.0,6.595,0,ft06,1,e8581397ca893194ce117561a0cdbe0c0bb498b2593e5b16b53cf9e7fe2d25c5
+benchmark_derived:2,benchmark_derived,2,reschedule_only,40.85099999999999,680.4,0.18,0.0,4.659,1,ft06,1,9e2bff6da5e72087c17230a251b9cd74b9b770a7007740b551754061d85de985
+benchmark_derived:30,benchmark_derived,30,repair_wait,545.9080000000002,9729.6,0.25,0.0,95.401,4,la01,1,40efde271d6967303b2bbee9db5c2512457580abf65d7522bdc13e19192d7d68
+benchmark_derived:36,benchmark_derived,36,bypass,380.956,9729.6,0.25,0.0,103.826,2,la01,1,2948d92a66a440642bacf7a22ac7e754d6fb0858875ca48f6c74215739252dea
+benchmark_derived:50,benchmark_derived,50,reschedule_only,628.4970000000001,13454.8,0.375,0.0,54.641,2,la06,1,1d6a7c93714ce12b884d8d9390a0016b8b17bb3ef41e5e62c7b44e954ebd5a22
+benchmark_derived:56,benchmark_derived,56,repair_wait,956.6429999999998,13454.8,0.375,0.0,103.271,0,la06,1,7bf99b8115e25522408b93982e0f27308233b300dd06be7d0e53aa5631b0ddb6

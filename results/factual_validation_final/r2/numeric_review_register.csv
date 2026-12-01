@@ -1,0 +1,2 @@
+study,scenario_key,method,repeat,field,sentence,token,action,metric,targets,expected,status,operator
+r2,synthetic:14,llm,1,tradeoffs.safety,"Reschedule_only has zero safety risk exposure, well below the safety threshold (0.0 vs 0.08).",0.0,reschedule_only,,reschedule_only,None,unresolved,rounded_equal

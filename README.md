@@ -1,123 +1,51 @@
-# Beyond Rescheduling: Governance-Aware Manufacturing Disruption Recovery
+# Beyond Rescheduling: Human-Centric Governance and LLM Explanation Support for Manufacturing Disruption Recovery in Industry 5.0
 
-Companion reproducibility repository for the manuscript:
+Reproducibility materials for the governance-first, common-state recovery study. This archive contains the complete deterministic simulation, six comparator policies, paired statistics, sensitivity analyses and both preserved LLM explanation experiments. Operational selection does not use the LLM.
 
-**Beyond Rescheduling: Human-Centric Governance and LLM Explanation Support for Manufacturing Disruption Recovery in Industry 5.0**
+## Quick start (offline; no API key or paid calls)
 
-## What this repository reproduces
+Extract into a short path (e.g. `C:\CAIE_R2`). Open the directory containing this README in VS Code or a terminal. The archived results were validated with Python 3.13.5; Python 3.12 may also be used with compatible dependencies.
 
-The repository implements the final study design in which operational recovery selection is **deterministic and governance-aware**, while the large language model (LLM) is used only as an optional **explanation layer after the operational action has been frozen**.
-
-The code covers:
-
-- four recovery actions: repair-wait, capability-checked bypass, degraded mode, and reschedule-only;
-- 100 paired synthetic disruption scenarios;
-- 60 failure-augmented scenarios derived from FT06, LA01, and LA06;
-- five transparent comparators: right shift, EDD, SPT, MWKR, and minimum slack;
-- paired statistical tests, bootstrap confidence intervals, effect sizes, and FDR correction;
-- weight, governance-threshold, and proxy-coefficient sensitivity analyses;
-- deterministic-template versus constrained-LLM explanation evaluation;
-- the completed 60-call LLM evaluation, including validity, grounding, latency, token-use, cost, and consistency metrics.
-
-## Repository structure
-
-```text
-.
-├── recovery_simulation.py
-├── benchmark_instances.py
-├── run_operational_experiments.py
-├── statistical_analysis.py
-├── explanation_evaluation.py
-├── prepare_explanation_study.py
-├── run_llm_explanation_study.py
-├── run_all.py
-├── config/
-│   ├── experiment_config.json
-│   ├── llm_config.json
-│   ├── LLM_SYSTEM_PROMPT.txt
-│   └── LLM_OUTPUT_SCHEMA.json
-├── data/
-│   └── jobshop1.txt
-├── results/
-│   ├── combined_policy_results.csv
-│   ├── paired_statistical_tests.csv
-│   ├── weight_profile_summary.csv
-│   ├── threshold_summary.csv
-│   ├── proxy_perturbation_summary.csv
-│   ├── template_automated_scores.csv
-│   ├── llm_automated_scores.csv
-│   ├── llm_run_status.json
-│   └── manuscript_numerical_verification.csv
-└── tests/
+```powershell
+py -3.13 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install -r requirements-offline.txt
+python -m pytest tests -q
+python rescore_explanation_studies.py
+python verify_results.py
 ```
 
-## Environment
+On Linux/macOS, use `python3 -m venv .venv` and `source .venv/bin/activate`. The three pytest suites execute 44 internal checks (17 operational, 7 statistical, 20 explanation). The rescorer independently checks all 120 call-to-payload hashes and preserves both source archives. Verify the headline results with `verify_results.py`. `requirements-offline.txt` pins the direct dependencies used in the validation environment; `requirements.txt` also includes the optional live API/tokenizer dependencies.
 
-The manuscript reports Python 3.13.5, NumPy 2.3.5, and pandas 2.2.3 for the principal experiments. Install the repository dependencies with:
+## Reproduce the operational experiments
 
-```bash
-python -m venv .venv
-# Windows: .venv\Scripts\activate
-# macOS/Linux: source .venv/bin/activate
-pip install -r requirements.txt
-```
+In a **separate extracted copy** (to preserve the deposited results), run:
 
-## Reproduce the deterministic experiments
-
-```bash
-python run_operational_experiments.py
-python statistical_analysis.py
-python prepare_explanation_study.py
-```
-
-or run the three deterministic stages together:
-
-```bash
+```powershell
 python run_all.py
+python -m pytest tests -q
+python rescore_explanation_studies.py
+python verify_results.py
 ```
 
-No API key is required for these stages.
+`run_all.py` regenerates deterministic scenarios, comparisons, sensitivity results and working explanation preparation. It does not call an API unless explicitly given `--with-llm`. The archived evidence and response records are stored separately and are not overwritten by this pipeline. Working token estimates may vary depending on whether the optional tokenizer is installed. Recorded historical latency and cost are measurements/estimates from the saved calls, not newly reproduced timings.
 
-## Optional: rerun the 60-call LLM explanation study
+## Where to find the data
 
-The archived `results/` directory already contains the outputs used in the manuscript. To make new API calls, set your OpenAI API key locally and run:
+See [RESULTS_GUIDE.md](RESULTS_GUIDE.md) for the exact result files corresponding to the reported experiments. The authoritative explanation metrics are the summaries and per-call scores in `results/factual_validation_final/r1/` and `results/factual_validation_final/r2/`. Files named `before_final_audit` and historical scores inside the R1 archive are preserved for provenance, not used as final manuscript results. The two sets of 60 calls have different evidence sets and must not be pooled as a single experiment.
 
-```bash
-# macOS/Linux
-export OPENAI_API_KEY="your-key"
+The full OR-Library `jobshop1.txt` benchmark file is preserved with its original attribution and source information. The simulator uses FT06, LA01 and LA06. The benchmark file is third-party material, not claimed as original author-created data. Configuration files document the settings, while the simulator and analysis code define executable defaults.
 
-# Windows PowerShell
-$env:OPENAI_API_KEY="your-key"
+## Interpretation
 
-python run_llm_explanation_study.py
-```
+Quality, energy and safety are experimental proxies, not certified industrial measurements. The rule-based factual evaluator checks recognized action–metric–value and relational patterns and records unresolved claims; it does not prove complete semantic correctness or physical safety. No human-participant study was performed. See `docs/EXPLANATION_AUDIT.md` for detailed results and limitations.
 
-or:
+## Optional live replication
 
-```bash
-python run_all.py --with-llm
-```
+Install `requirements.txt` and set `OPENAI_API_KEY` in your local environment only. The optional `run_llm_explanation_study.py` script uses the configured model and checks payload/model settings before resuming calls. It may incur API charges and model availability may change. It is not required for reproduction of the archived results. Never commit an API key. Use a separate working copy for new live calls.
 
-The key is read only from the environment and is never written to the repository. Because model/service behavior and pricing can change, a fresh run may not reproduce latency, token counts, cost, or wording exactly. The manuscript results correspond to the archived outputs in `results/` and the configuration in `config/llm_config.json`.
+`SHA256SUMS.txt` lists hashes of the files as distributed. Regenerated outputs may differ in formatting, environment metadata or timestamps; the manifest describes the distributed snapshot, not mutable outputs after rerunning scripts.
 
-## Validation
+## Citation and release
 
-Run:
-
-```bash
-python tests/test_operational.py
-python tests/test_statistics.py
-python tests/test_explanations.py
-```
-
-The file `results/manuscript_numerical_verification.csv` contains the final numerical consistency checks used to verify the reported manuscript values.
-
-## Interpretation boundaries
-
-Energy, quality, and safety values are simulation proxies. They are not physical kWh measurements, calibrated defect probabilities, incident probabilities, or regulatory safety limits. Governance compliance denotes satisfaction of the configured experimental thresholds only.
-
-No human-participant evaluation is included in this repository. The LLM does not select, override, or execute the operational recovery action.
-
-## API credentials and privacy
-
-No API credentials are included. The shared LLM call records omit service-specific response identifiers and system fingerprints. The repository contains no human-participant data.
+Proposed software release: v3.0.0. See `CITATION.cff`. Cite the version-specific DOI once the archive has been published. The prior DOI refers to an earlier version. Preserve the existing repository license and third-party notices when updating the repository.

@@ -1,0 +1,7 @@
+dataset,selected_action,count,proportion
+benchmark_derived,bypass,26,0.43333333333333335
+benchmark_derived,repair_wait,14,0.23333333333333334
+benchmark_derived,reschedule_only,20,0.3333333333333333
+synthetic,bypass,23,0.23
+synthetic,repair_wait,12,0.12
+synthetic,reschedule_only,65,0.65

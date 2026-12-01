@@ -1,0 +1,52 @@
+{
+  "study": "r1",
+  "scenarios": 12,
+  "calls": 60,
+  "template_explanations": 12,
+  "raw_records_sha256": "e474b32bc2c13b83b031556292b487eaecc9acbc6bd59d3694dd467825fca635",
+  "payloads_sha256": "4dcb7ffee1bb7f626c6b604a4be05b7f5368edbce9a988af16498a6a6cd9d37a",
+  "verified_payload_hashes": 60,
+  "schema_validity": 1.0,
+  "selected_action_accuracy": 1.0,
+  "governance_f1": 1.0,
+  "criterion_coverage": 1.0,
+  "runner_up_accuracy": 0.7833333333333333,
+  "numeric_grounding_mean_response_ratio": 0.9979166666666667,
+  "numeric_claim_counts": {
+    "supported": 403,
+    "unresolved": 1
+  },
+  "relational_claim_counts": {
+    "supported": 211,
+    "review_required": 25,
+    "contradicted": 18
+  },
+  "relational_consistency_mean_response_ratio": 0.9401388888888889,
+  "uncertainty_acknowledgement": 0.43333333333333335,
+  "mean_template_factual_reliability": 100.0,
+  "mean_llm_factual_reliability": 90.60802469135803,
+  "calls_with_detected_numeric_or_relational_contradiction": 16,
+  "calls_with_wrong_closest_alternative": 13,
+  "calls_with_either_detected_contradiction_or_wrong_closest_alternative": 24,
+  "calls_with_review_flags": 20,
+  "calls_with_either_error_or_review_flag": 36,
+  "mean_template_flesch": 1.866505544506327,
+  "mean_llm_flesch": 18.206591627380895,
+  "mean_template_word_count": 151.16666666666666,
+  "mean_llm_word_count": 184.83333333333334,
+  "mean_jaccard": 0.6019052918754862,
+  "mean_latency_seconds": 4.314220717583362,
+  "p50_latency_seconds": 4.260406321000119,
+  "p95_latency_seconds": 5.905253867900001,
+  "total_input_tokens": 103970,
+  "total_output_tokens": 19126,
+  "total_estimated_cost_usd": 0.0721896,
+  "reviewer_original_example": {
+    "scenario_key": "benchmark_derived:50",
+    "repeat": 1,
+    "rescored_factual_reliability": 98.61111111111111,
+    "detected_errors": [
+      "safety:false_threshold_contrast:bypass"
+    ]
+  }
+}

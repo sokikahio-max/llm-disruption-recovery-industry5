@@ -1,0 +1,19 @@
+{
+  "live_llm_run_completed": true,
+  "calls": 60,
+  "valid_json_and_schema_rate": 1.0,
+  "fallback_rate": 0.0,
+  "mean_latency_seconds": 4.208437125008398,
+  "p50_latency_seconds": 3.970273700018879,
+  "p95_latency_seconds": 4.957716654945397,
+  "total_input_tokens": 103805,
+  "total_output_tokens": 19457,
+  "total_estimated_cost_usd": 0.07265320000000003,
+  "mean_factual_reliability_score": 91.0554753888087,
+  "selected_action_accuracy": 1.0,
+  "governance_f1": 1.0,
+  "numeric_grounding_ratio": 0.9957070707070707,
+  "model": "gpt-4.1-mini-2025-04-14",
+  "temperature": 0.2,
+  "max_output_tokens": 500
+}

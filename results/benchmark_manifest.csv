@@ -1,0 +1,61 @@
+scenario_id,benchmark,benchmark_description,n_jobs,n_machines,operations,replication,disruption_seed
+0,ft06,"Fisher and Thompson 6x6 instance, alternate name (mt06)",6,6,36,0,60000
+1,ft06,"Fisher and Thompson 6x6 instance, alternate name (mt06)",6,6,36,1,60001
+2,ft06,"Fisher and Thompson 6x6 instance, alternate name (mt06)",6,6,36,2,60002
+3,ft06,"Fisher and Thompson 6x6 instance, alternate name (mt06)",6,6,36,3,60003
+4,ft06,"Fisher and Thompson 6x6 instance, alternate name (mt06)",6,6,36,4,60004
+5,ft06,"Fisher and Thompson 6x6 instance, alternate name (mt06)",6,6,36,5,60005
+6,ft06,"Fisher and Thompson 6x6 instance, alternate name (mt06)",6,6,36,6,60006
+7,ft06,"Fisher and Thompson 6x6 instance, alternate name (mt06)",6,6,36,7,60007
+8,ft06,"Fisher and Thompson 6x6 instance, alternate name (mt06)",6,6,36,8,60008
+9,ft06,"Fisher and Thompson 6x6 instance, alternate name (mt06)",6,6,36,9,60009
+10,ft06,"Fisher and Thompson 6x6 instance, alternate name (mt06)",6,6,36,10,60010
+11,ft06,"Fisher and Thompson 6x6 instance, alternate name (mt06)",6,6,36,11,60011
+12,ft06,"Fisher and Thompson 6x6 instance, alternate name (mt06)",6,6,36,12,60012
+13,ft06,"Fisher and Thompson 6x6 instance, alternate name (mt06)",6,6,36,13,60013
+14,ft06,"Fisher and Thompson 6x6 instance, alternate name (mt06)",6,6,36,14,60014
+15,ft06,"Fisher and Thompson 6x6 instance, alternate name (mt06)",6,6,36,15,60015
+16,ft06,"Fisher and Thompson 6x6 instance, alternate name (mt06)",6,6,36,16,60016
+17,ft06,"Fisher and Thompson 6x6 instance, alternate name (mt06)",6,6,36,17,60017
+18,ft06,"Fisher and Thompson 6x6 instance, alternate name (mt06)",6,6,36,18,60018
+19,ft06,"Fisher and Thompson 6x6 instance, alternate name (mt06)",6,6,36,19,60019
+20,la01,"Lawrence 10x5 instance (Table 3, instance 1); also called (setf1) or (F1)",10,5,50,0,70000
+21,la01,"Lawrence 10x5 instance (Table 3, instance 1); also called (setf1) or (F1)",10,5,50,1,70001
+22,la01,"Lawrence 10x5 instance (Table 3, instance 1); also called (setf1) or (F1)",10,5,50,2,70002
+23,la01,"Lawrence 10x5 instance (Table 3, instance 1); also called (setf1) or (F1)",10,5,50,3,70003
+24,la01,"Lawrence 10x5 instance (Table 3, instance 1); also called (setf1) or (F1)",10,5,50,4,70004
+25,la01,"Lawrence 10x5 instance (Table 3, instance 1); also called (setf1) or (F1)",10,5,50,5,70005
+26,la01,"Lawrence 10x5 instance (Table 3, instance 1); also called (setf1) or (F1)",10,5,50,6,70006
+27,la01,"Lawrence 10x5 instance (Table 3, instance 1); also called (setf1) or (F1)",10,5,50,7,70007
+28,la01,"Lawrence 10x5 instance (Table 3, instance 1); also called (setf1) or (F1)",10,5,50,8,70008
+29,la01,"Lawrence 10x5 instance (Table 3, instance 1); also called (setf1) or (F1)",10,5,50,9,70009
+30,la01,"Lawrence 10x5 instance (Table 3, instance 1); also called (setf1) or (F1)",10,5,50,10,70010
+31,la01,"Lawrence 10x5 instance (Table 3, instance 1); also called (setf1) or (F1)",10,5,50,11,70011
+32,la01,"Lawrence 10x5 instance (Table 3, instance 1); also called (setf1) or (F1)",10,5,50,12,70012
+33,la01,"Lawrence 10x5 instance (Table 3, instance 1); also called (setf1) or (F1)",10,5,50,13,70013
+34,la01,"Lawrence 10x5 instance (Table 3, instance 1); also called (setf1) or (F1)",10,5,50,14,70014
+35,la01,"Lawrence 10x5 instance (Table 3, instance 1); also called (setf1) or (F1)",10,5,50,15,70015
+36,la01,"Lawrence 10x5 instance (Table 3, instance 1); also called (setf1) or (F1)",10,5,50,16,70016
+37,la01,"Lawrence 10x5 instance (Table 3, instance 1); also called (setf1) or (F1)",10,5,50,17,70017
+38,la01,"Lawrence 10x5 instance (Table 3, instance 1); also called (setf1) or (F1)",10,5,50,18,70018
+39,la01,"Lawrence 10x5 instance (Table 3, instance 1); also called (setf1) or (F1)",10,5,50,19,70019
+40,la06,"Lawrence 15x5 instance (Table 4, instance 1); also called (setg1) or (G1)",15,5,75,0,80000
+41,la06,"Lawrence 15x5 instance (Table 4, instance 1); also called (setg1) or (G1)",15,5,75,1,80001
+42,la06,"Lawrence 15x5 instance (Table 4, instance 1); also called (setg1) or (G1)",15,5,75,2,80002
+43,la06,"Lawrence 15x5 instance (Table 4, instance 1); also called (setg1) or (G1)",15,5,75,3,80003
+44,la06,"Lawrence 15x5 instance (Table 4, instance 1); also called (setg1) or (G1)",15,5,75,4,80004
+45,la06,"Lawrence 15x5 instance (Table 4, instance 1); also called (setg1) or (G1)",15,5,75,5,80005
+46,la06,"Lawrence 15x5 instance (Table 4, instance 1); also called (setg1) or (G1)",15,5,75,6,80006
+47,la06,"Lawrence 15x5 instance (Table 4, instance 1); also called (setg1) or (G1)",15,5,75,7,80007
+48,la06,"Lawrence 15x5 instance (Table 4, instance 1); also called (setg1) or (G1)",15,5,75,8,80008
+49,la06,"Lawrence 15x5 instance (Table 4, instance 1); also called (setg1) or (G1)",15,5,75,9,80009
+50,la06,"Lawrence 15x5 instance (Table 4, instance 1); also called (setg1) or (G1)",15,5,75,10,80010
+51,la06,"Lawrence 15x5 instance (Table 4, instance 1); also called (setg1) or (G1)",15,5,75,11,80011
+52,la06,"Lawrence 15x5 instance (Table 4, instance 1); also called (setg1) or (G1)",15,5,75,12,80012
+53,la06,"Lawrence 15x5 instance (Table 4, instance 1); also called (setg1) or (G1)",15,5,75,13,80013
+54,la06,"Lawrence 15x5 instance (Table 4, instance 1); also called (setg1) or (G1)",15,5,75,14,80014
+55,la06,"Lawrence 15x5 instance (Table 4, instance 1); also called (setg1) or (G1)",15,5,75,15,80015
+56,la06,"Lawrence 15x5 instance (Table 4, instance 1); also called (setg1) or (G1)",15,5,75,16,80016
+57,la06,"Lawrence 15x5 instance (Table 4, instance 1); also called (setg1) or (G1)",15,5,75,17,80017
+58,la06,"Lawrence 15x5 instance (Table 4, instance 1); also called (setg1) or (G1)",15,5,75,18,80018
+59,la06,"Lawrence 15x5 instance (Table 4, instance 1); also called (setg1) or (G1)",15,5,75,19,80019

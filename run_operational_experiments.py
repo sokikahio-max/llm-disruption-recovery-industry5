@@ -103,7 +103,10 @@ def run() -> Dict[str, pd.DataFrame]:
         "synthetic_scenarios": 100,
         "benchmark_instances": list(BENCHMARK_NAMES),
         "benchmark_replications_per_instance": 20,
-        "comparators": ["right_shift", "reactive_edd", "reactive_spt", "reactive_mwkr", "reactive_min_slack"],
+        "comparators": [
+            "right_shift", "reactive_edd", "reactive_spt", "reactive_mwkr",
+            "reactive_min_slack", "feasible_min_tardiness"
+        ],
         "operational_selection_uses_llm": False,
         "python": sys.version,
         "platform": platform.platform(),

@@ -1,0 +1,8 @@
+test,passed,detail
+paired policy rows are complete,True,ok
+base selector reproduces archived selection,True,ok
+weight profiles are valid,True,ok
+base threshold grid reproduces selection,True,ok
+proxy perturbations are action-specific and reproducible,True,ok
+base selections respect governance,True,ok
+paired statistics use all paired scenarios,True,ok

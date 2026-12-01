@@ -1,0 +1,28 @@
+{
+  "base_weights": {
+    "delay": 0.4,
+    "energy": 0.2,
+    "quality": 0.2,
+    "safety": 0.2
+  },
+  "synthetic_scenarios": 100,
+  "benchmark_instances": [
+    "ft06",
+    "la01",
+    "la06"
+  ],
+  "benchmark_replications_per_instance": 20,
+  "comparators": [
+    "right_shift",
+    "reactive_edd",
+    "reactive_spt",
+    "reactive_mwkr",
+    "reactive_min_slack",
+    "feasible_min_tardiness"
+  ],
+  "operational_selection_uses_llm": false,
+  "python": "3.13.5 (main, Jul 15 2026, 20:25:40) [GCC 14.2.0]",
+  "platform": "Linux-6.18.57-x86_64-with-glibc2.41",
+  "numpy": "2.3.5",
+  "pandas": "2.2.3"
+}

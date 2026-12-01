@@ -59,6 +59,7 @@ COMPARATORS: Tuple[str, ...] = (
     "reactive_spt",
     "reactive_mwkr",
     "reactive_min_slack",
+    "feasible_min_tardiness",
 )
 CONTINUOUS_METRICS: Tuple[str, ...] = (
     "tardiness",
@@ -123,6 +124,31 @@ def _minmax_rows(values: np.ndarray) -> np.ndarray:
     return out
 
 
+def _minmax_rows_masked(values: np.ndarray, feasible: np.ndarray) -> np.ndarray:
+    """Scenario-wise min-max normalization using only admissible actions.
+
+    Infeasible actions receive NaN and cannot influence the scale of feasible
+    actions. This mirrors the governance-before-normalization selector.
+    """
+    values = np.asarray(values, dtype=float)
+    feasible = np.asarray(feasible, dtype=bool)
+    if values.shape != feasible.shape:
+        raise ValueError("values and feasible must have the same shape")
+    out = np.full(values.shape, np.nan, dtype=float)
+    for i in range(values.shape[0]):
+        mask = feasible[i]
+        if not np.any(mask):
+            continue
+        row = values[i, mask]
+        lo = float(np.min(row))
+        hi = float(np.max(row))
+        if math.isclose(lo, hi, rel_tol=0.0, abs_tol=1e-12):
+            out[i, mask] = 0.0
+        else:
+            out[i, mask] = (row - lo) / (hi - lo)
+    return out
+
+
 def load_action_cube(results_dir: Path = RESULTS_DIR) -> ActionCube:
     frames = [
         pd.read_csv(results_dir / "synthetic_action_evaluations.csv"),
@@ -182,18 +208,20 @@ def _score_cube(
     quality: np.ndarray,
     safety: np.ndarray,
     weights: Mapping[str, float],
+    feasible: np.ndarray,
 ) -> np.ndarray:
     w = _normalize_weights(weights)
     normalized = np.stack(
         [
-            _minmax_rows(tardiness),
-            _minmax_rows(energy),
-            _minmax_rows(quality),
-            _minmax_rows(safety),
+            _minmax_rows_masked(tardiness, feasible),
+            _minmax_rows_masked(energy, feasible),
+            _minmax_rows_masked(quality, feasible),
+            _minmax_rows_masked(safety, feasible),
         ],
         axis=2,
     )
-    return np.einsum("nak,k->na", normalized, w)
+    scores = np.einsum("nak,k->na", np.nan_to_num(normalized, nan=0.0), w)
+    return np.where(feasible, scores, np.inf)
 
 
 def select_actions(
@@ -207,48 +235,55 @@ def select_actions(
     max_quality_risk: np.ndarray | None = None,
     max_safety_risk: np.ndarray | None = None,
 ) -> Tuple[np.ndarray, np.ndarray, np.ndarray]:
-    """Return selected action indices, fallback flags, and action scores."""
+    """Return selected action indices, escalation flags, and feasible-only scores.
+
+    A selected index of -1 means that no completed action satisfies governance
+    limits and the system withholds a recommendation for human review.
+    """
     energy = cube.energy if energy is None else np.asarray(energy, dtype=float)
     quality = cube.quality if quality is None else np.asarray(quality, dtype=float)
     safety = cube.safety if safety is None else np.asarray(safety, dtype=float)
     max_quality_risk = cube.max_quality_risk if max_quality_risk is None else np.asarray(max_quality_risk, dtype=float)
     max_safety_risk = cube.max_safety_risk if max_safety_risk is None else np.asarray(max_safety_risk, dtype=float)
 
-    scores = _score_cube(cube.tardiness, energy, quality, safety, weights)
     feasible = (
         cube.completed
         & (max_quality_risk <= float(quality_threshold) + 1e-12)
         & (max_safety_risk <= float(safety_threshold) + 1e-12)
     )
-    masked = np.where(feasible, scores, np.inf)
-    selected = np.argmin(masked, axis=1)
-    fallback = ~feasible.any(axis=1)
-
-    repair_idx = cube.actions.index("repair_wait")
-    selected[fallback & cube.completed[:, repair_idx]] = repair_idx
-    unresolved = fallback & ~cube.completed[:, repair_idx]
-    if np.any(unresolved):
-        risk_masked = np.where(cube.completed, max_safety_risk, np.inf)
-        selected[unresolved] = np.argmin(risk_masked[unresolved], axis=1)
-    return selected, fallback, scores
+    scores = _score_cube(cube.tardiness, energy, quality, safety, weights, feasible)
+    selected = np.full(cube.n_scenarios, -1, dtype=int)
+    has_feasible = feasible.any(axis=1)
+    selected[has_feasible] = np.argmin(scores[has_feasible], axis=1)
+    escalation = ~has_feasible
+    return selected, escalation, scores
 
 
 def _selected_records(
     cube: ActionCube,
     selected: np.ndarray,
-    fallback: np.ndarray,
+    escalation: np.ndarray,
     extra: Mapping[str, object] | None = None,
 ) -> pd.DataFrame:
     rows = cube.metadata.copy()
-    rows["selected_action"] = np.array(cube.actions, dtype=object)[selected]
-    rows["fallback_used"] = fallback.astype(bool)
-    indices = np.arange(cube.n_scenarios)
-    rows["tardiness"] = cube.tardiness[indices, selected]
-    rows["energy"] = cube.energy[indices, selected]
-    rows["quality"] = cube.quality[indices, selected]
-    rows["safety"] = cube.safety[indices, selected]
-    rows["max_quality_risk"] = cube.max_quality_risk[indices, selected]
-    rows["max_safety_risk"] = cube.max_safety_risk[indices, selected]
+    labels = np.full(cube.n_scenarios, "withhold_recommendation", dtype=object)
+    valid = selected >= 0
+    labels[valid] = np.array(cube.actions, dtype=object)[selected[valid]]
+    rows["selected_action"] = labels
+    rows["escalation_required"] = escalation.astype(bool)
+
+    for name, matrix in (
+        ("tardiness", cube.tardiness),
+        ("energy", cube.energy),
+        ("quality", cube.quality),
+        ("safety", cube.safety),
+        ("max_quality_risk", cube.max_quality_risk),
+        ("max_safety_risk", cube.max_safety_risk),
+    ):
+        values = np.full(cube.n_scenarios, np.nan, dtype=float)
+        idx = np.arange(cube.n_scenarios)[valid]
+        values[valid] = matrix[idx, selected[valid]]
+        rows[name] = values
     if extra:
         for key, value in extra.items():
             rows[key] = value
@@ -368,6 +403,63 @@ def benchmark_stratified_analysis(policy_df: pd.DataFrame, seed: int = 20260724)
     return pd.concat(frames, ignore_index=True) if frames else pd.DataFrame()
 
 
+def normalization_scope_sensitivity(cube: ActionCube) -> Tuple[pd.DataFrame, pd.DataFrame]:
+    """Compare feasible-only normalization with all-action normalization.
+
+    The feasible-only scheme is the revised primary method. The all-action scheme
+    is retained only as a reviewer-facing robustness diagnostic to quantify how
+    often a governance-rejected action would have changed the scale and therefore
+    the selected feasible action.
+    """
+    feasible = (
+        cube.completed
+        & (cube.max_quality_risk <= BASE_QUALITY_THRESHOLD + 1e-12)
+        & (cube.max_safety_risk <= BASE_SAFETY_THRESHOLD + 1e-12)
+    )
+    revised_selected, escalation, revised_scores = select_actions(cube)
+
+    w = _normalize_weights(BASE_WEIGHTS)
+    all_components = np.stack(
+        [
+            _minmax_rows(cube.tardiness),
+            _minmax_rows(cube.energy),
+            _minmax_rows(cube.quality),
+            _minmax_rows(cube.safety),
+        ],
+        axis=2,
+    )
+    all_scores = np.einsum("nak,k->na", all_components, w)
+    all_scores = np.where(feasible, all_scores, np.inf)
+    legacy_selected = np.full(cube.n_scenarios, -1, dtype=int)
+    has_feasible = feasible.any(axis=1)
+    legacy_selected[has_feasible] = np.argmin(all_scores[has_feasible], axis=1)
+
+    rows = cube.metadata.copy()
+    action_names = np.array(cube.actions, dtype=object)
+    rows["feasible_only_action"] = [
+        action_names[idx] if idx >= 0 else "withhold_recommendation"
+        for idx in revised_selected
+    ]
+    rows["all_action_normalization_action"] = [
+        action_names[idx] if idx >= 0 else "withhold_recommendation"
+        for idx in legacy_selected
+    ]
+    rows["same_action"] = revised_selected == legacy_selected
+    rows["escalation_required"] = escalation
+
+    summary = (
+        rows.groupby("dataset", observed=True)
+        .agg(
+            n=("scenario_id", "size"),
+            action_agreement=("same_action", "mean"),
+            changed_actions=("same_action", lambda x: int((~x.astype(bool)).sum())),
+            escalation_rate=("escalation_required", "mean"),
+        )
+        .reset_index()
+    )
+    return rows, summary
+
+
 def weight_profile_sensitivity(cube: ActionCube) -> Tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
     selected_base, _, _ = select_actions(cube)
     records: List[pd.DataFrame] = []
@@ -398,7 +490,7 @@ def weight_profile_sensitivity(cube: ActionCube) -> Tuple[pd.DataFrame, pd.DataF
         .agg(
             n=("scenario_id", "size"),
             action_stability_vs_base=("matches_base_action", "mean"),
-            fallback_rate=("fallback_used", "mean"),
+            escalation_rate=("escalation_required", "mean"),
             tardiness_mean=("tardiness", "mean"),
             energy_mean=("energy", "mean"),
             quality_mean=("quality", "mean"),
@@ -416,26 +508,26 @@ def global_weight_sensitivity(
 ) -> Tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
     rng = np.random.default_rng(seed)
     weights = rng.dirichlet(np.ones(4), size=n_samples)
-    scores_components = np.stack(
-        [
-            _minmax_rows(cube.tardiness),
-            _minmax_rows(cube.energy),
-            _minmax_rows(cube.quality),
-            _minmax_rows(cube.safety),
-        ],
-        axis=2,
-    )
-    scores = np.einsum("nak,wk->nwa", scores_components, weights)
     feasible = (
         cube.completed
         & (cube.max_quality_risk <= BASE_QUALITY_THRESHOLD + 1e-12)
         & (cube.max_safety_risk <= BASE_SAFETY_THRESHOLD + 1e-12)
     )
+    scores_components = np.stack(
+        [
+            _minmax_rows_masked(cube.tardiness, feasible),
+            _minmax_rows_masked(cube.energy, feasible),
+            _minmax_rows_masked(cube.quality, feasible),
+            _minmax_rows_masked(cube.safety, feasible),
+        ],
+        axis=2,
+    )
+    scores = np.einsum("nak,wk->nwa", np.nan_to_num(scores_components, nan=0.0), weights)
     masked = np.where(feasible[:, None, :], scores, np.inf)
     selected = np.argmin(masked, axis=2)  # scenario x sampled weight
     no_feasible = ~feasible.any(axis=1)
     if np.any(no_feasible):
-        selected[no_feasible, :] = cube.actions.index("repair_wait")
+        selected[no_feasible, :] = -1
 
     weight_df = pd.DataFrame(
         weights,
@@ -447,8 +539,10 @@ def global_weight_sensitivity(
     probability_rows: List[Dict[str, object]] = []
     scenario_rows: List[Dict[str, object]] = []
     for scenario_index, meta in cube.metadata.iterrows():
-        counts = np.bincount(selected[scenario_index], minlength=cube.n_actions)
+        valid_selected = selected[scenario_index][selected[scenario_index] >= 0]
+        counts = np.bincount(valid_selected, minlength=cube.n_actions)
         probabilities = counts / n_samples
+        withhold_probability = 1.0 - float(probabilities.sum())
         for action_index, action in enumerate(cube.actions):
             probability_rows.append(
                 {
@@ -462,11 +556,18 @@ def global_weight_sensitivity(
         scenario_rows.append(
             {
                 **meta.to_dict(),
-                "base_action": cube.actions[base_selected[scenario_index]],
-                "base_action_probability": float(probabilities[base_selected[scenario_index]]),
+                "base_action": (
+                    cube.actions[base_selected[scenario_index]]
+                    if base_selected[scenario_index] >= 0 else "withhold_recommendation"
+                ),
+                "base_action_probability": (
+                    float(probabilities[base_selected[scenario_index]])
+                    if base_selected[scenario_index] >= 0 else withhold_probability
+                ),
                 "dominant_action": cube.actions[int(np.argmax(probabilities))],
                 "dominant_action_probability": float(probabilities.max()),
                 "number_of_selected_actions": int(np.sum(probabilities > 0)),
+                "withhold_probability": withhold_probability,
                 "selection_entropy_nats": entropy,
             }
         )
@@ -503,7 +604,7 @@ def threshold_sensitivity(cube: ActionCube) -> Tuple[pd.DataFrame, pd.DataFrame]
         .agg(
             n=("scenario_id", "size"),
             action_stability_vs_base=("matches_base_action", "mean"),
-            fallback_rate=("fallback_used", "mean"),
+            escalation_rate=("escalation_required", "mean"),
             bypass_proportion=("selected_action", lambda x: float(np.mean(x == "bypass"))),
             degraded_proportion=("selected_action", lambda x: float(np.mean(x == "degraded_mode"))),
             repair_wait_proportion=("selected_action", lambda x: float(np.mean(x == "repair_wait"))),
@@ -518,16 +619,25 @@ def threshold_sensitivity(cube: ActionCube) -> Tuple[pd.DataFrame, pd.DataFrame]
     return long_df, summary
 
 
-def proxy_coefficient_sensitivity(cube: ActionCube) -> Tuple[pd.DataFrame, pd.DataFrame]:
-    """Perturb action-specific increments around repair-wait by 0.5x--2.0x.
+def proxy_coefficient_sensitivity(
+    cube: ActionCube,
+    n_samples: int = 2000,
+    seed: int = 20261121,
+) -> Tuple[pd.DataFrame, pd.DataFrame]:
+    """Independently perturb action-specific proxy assumptions.
 
-    Uniformly multiplying an entire objective cannot affect min-max-normalized
-    ranking. This analysis therefore perturbs the *incremental action-specific*
-    energy, quality, and safety burdens relative to repair-wait, including the
-    max-risk values used by governance. Reported operational metrics remain the
-    original frozen simulation outcomes for the action selected under each
-    perturbed coefficient set.
+    Reviewer-facing robustness test: each non-reference action receives its own
+    independently sampled energy, quality, and safety multiplier in [0.5, 2.0].
+    Multipliers are applied to that action's incremental burden relative to
+    ``repair_wait``. This avoids the cancellation that occurs when one common
+    factor scales every action before scenario-wise normalization.
+
+    The selected action under each perturbation is recorded, while the reported
+    operational metric values remain the original simulated outcomes.
     """
+    if n_samples <= 0:
+        raise ValueError("n_samples must be positive")
+    rng = np.random.default_rng(seed)
     repair_idx = cube.actions.index("repair_wait")
     base_selected, _, _ = select_actions(cube)
     records: List[pd.DataFrame] = []
@@ -538,13 +648,43 @@ def proxy_coefficient_sensitivity(cube: ActionCube) -> Tuple[pd.DataFrame, pd.Da
     max_quality_ref = cube.max_quality_risk[:, [repair_idx]]
     max_safety_ref = cube.max_safety_risk[:, [repair_idx]]
 
-    for energy_factor, quality_factor, safety_factor in product(PROXY_FACTORS, repeat=3):
-        energy_adj = energy_ref + energy_factor * (cube.energy - energy_ref)
-        quality_adj = quality_ref + quality_factor * (cube.quality - quality_ref)
-        safety_adj = safety_ref + safety_factor * (cube.safety - safety_ref)
-        max_quality_adj = max_quality_ref + quality_factor * (cube.max_quality_risk - max_quality_ref)
-        max_safety_adj = max_safety_ref + safety_factor * (cube.max_safety_risk - max_safety_ref)
-        selected, fallback, _ = select_actions(
+    perturbed_actions = [a for a in cube.actions if a != "repair_wait"]
+    action_indices = {a: cube.actions.index(a) for a in perturbed_actions}
+
+    for sample_id in range(n_samples):
+        factor_map: Dict[str, Tuple[float, float, float]] = {}
+        energy_adj = cube.energy.copy()
+        quality_adj = cube.quality.copy()
+        safety_adj = cube.safety.copy()
+        max_quality_adj = cube.max_quality_risk.copy()
+        max_safety_adj = cube.max_safety_risk.copy()
+
+        for action in perturbed_actions:
+            action_idx = action_indices[action]
+            e_factor, q_factor, s_factor = rng.uniform(0.50, 2.00, size=3)
+            factor_map[action] = (float(e_factor), float(q_factor), float(s_factor))
+            energy_adj[:, action_idx] = (
+                energy_ref[:, 0]
+                + e_factor * (cube.energy[:, action_idx] - energy_ref[:, 0])
+            )
+            quality_adj[:, action_idx] = (
+                quality_ref[:, 0]
+                + q_factor * (cube.quality[:, action_idx] - quality_ref[:, 0])
+            )
+            safety_adj[:, action_idx] = (
+                safety_ref[:, 0]
+                + s_factor * (cube.safety[:, action_idx] - safety_ref[:, 0])
+            )
+            max_quality_adj[:, action_idx] = (
+                max_quality_ref[:, 0]
+                + q_factor * (cube.max_quality_risk[:, action_idx] - max_quality_ref[:, 0])
+            )
+            max_safety_adj[:, action_idx] = (
+                max_safety_ref[:, 0]
+                + s_factor * (cube.max_safety_risk[:, action_idx] - max_safety_ref[:, 0])
+            )
+
+        selected, escalation, _ = select_actions(
             cube,
             weights=BASE_WEIGHTS,
             energy=energy_adj,
@@ -553,26 +693,24 @@ def proxy_coefficient_sensitivity(cube: ActionCube) -> Tuple[pd.DataFrame, pd.Da
             max_quality_risk=max_quality_adj,
             max_safety_risk=max_safety_adj,
         )
-        frame = _selected_records(
-            cube,
-            selected,
-            fallback,
-            extra={
-                "energy_factor": energy_factor,
-                "quality_factor": quality_factor,
-                "safety_factor": safety_factor,
-            },
-        )
+        extra: Dict[str, object] = {"proxy_sample": sample_id}
+        for action, (e_factor, q_factor, s_factor) in factor_map.items():
+            prefix = action.replace("_mode", "").replace("_only", "")
+            extra[f"{prefix}_energy_factor"] = e_factor
+            extra[f"{prefix}_quality_factor"] = q_factor
+            extra[f"{prefix}_safety_factor"] = s_factor
+
+        frame = _selected_records(cube, selected, escalation, extra=extra)
         frame["matches_base_action"] = selected == base_selected
         records.append(frame)
 
     long_df = pd.concat(records, ignore_index=True)
     summary = (
-        long_df.groupby(["dataset", "energy_factor", "quality_factor", "safety_factor"], observed=True)
+        long_df.groupby(["dataset", "proxy_sample"], observed=True)
         .agg(
             n=("scenario_id", "size"),
             action_stability_vs_base=("matches_base_action", "mean"),
-            fallback_rate=("fallback_used", "mean"),
+            escalation_rate=("escalation_required", "mean"),
             bypass_proportion=("selected_action", lambda x: float(np.mean(x == "bypass"))),
             degraded_proportion=("selected_action", lambda x: float(np.mean(x == "degraded_mode"))),
             repair_wait_proportion=("selected_action", lambda x: float(np.mean(x == "repair_wait"))),
@@ -662,18 +800,19 @@ def create_figures(stats_df: pd.DataFrame, weight_frequency: pd.DataFrame, thres
         fig.savefig(FIGURES_DIR / f"threshold_bypass_{dataset}.png", dpi=220)
         plt.close(fig)
 
-    # Figure 4: Proxy perturbation stability averaged over safety factors.
+    # Figure 4: Distribution of action stability under independent action-specific
+    # proxy perturbations. Each point summarizes one 9-dimensional perturbation
+    # sample (energy/quality/safety factors independently drawn for bypass,
+    # degraded mode, and reschedule-only).
     for dataset, group in proxy_summary.groupby("dataset", sort=True):
-        averaged = group.groupby(["energy_factor", "quality_factor"], as_index=False)["action_stability_vs_base"].mean()
-        pivot = averaged.pivot(index="quality_factor", columns="energy_factor", values="action_stability_vs_base")
+        values = np.sort(group["action_stability_vs_base"].to_numpy(dtype=float))
         fig, ax = plt.subplots(figsize=(7, 5.5))
-        image = ax.imshow(pivot.to_numpy(), aspect="auto", origin="lower", vmin=0, vmax=1)
-        ax.set_xticks(np.arange(len(pivot.columns)), [f"{x:.2f}" for x in pivot.columns])
-        ax.set_yticks(np.arange(len(pivot.index)), [f"{x:.2f}" for x in pivot.index])
-        ax.set_xlabel("Incremental energy coefficient factor")
-        ax.set_ylabel("Incremental quality coefficient factor")
-        ax.set_title(f"Action stability under proxy perturbation: {dataset}")
-        fig.colorbar(image, ax=ax, label="Proportion matching base action")
+        ax.plot(np.arange(1, len(values) + 1), values)
+        ax.axhline(float(np.mean(values)), linewidth=1, linestyle="--")
+        ax.set_ylim(0, 1.02)
+        ax.set_xlabel("Independent proxy-perturbation sample (sorted)")
+        ax.set_ylabel("Proportion matching base action")
+        ax.set_title(f"Action stability under action-specific proxy perturbation: {dataset}")
         fig.tight_layout()
         fig.savefig(FIGURES_DIR / f"proxy_stability_{dataset}.png", dpi=220)
         plt.close(fig)
@@ -704,6 +843,10 @@ def run() -> Dict[str, pd.DataFrame]:
     threshold_long.to_csv(RESULTS_DIR / "threshold_scenarios.csv", index=False)
     threshold_summary.to_csv(RESULTS_DIR / "threshold_summary.csv", index=False)
 
+    normalization_long, normalization_summary = normalization_scope_sensitivity(cube)
+    normalization_long.to_csv(RESULTS_DIR / "normalization_scope_scenarios.csv", index=False)
+    normalization_summary.to_csv(RESULTS_DIR / "normalization_scope_summary.csv", index=False)
+
     proxy_long, proxy_summary = proxy_coefficient_sensitivity(cube)
     proxy_long.to_csv(RESULTS_DIR / "proxy_perturbation_scenarios.csv", index=False)
     proxy_summary.to_csv(RESULTS_DIR / "proxy_perturbation_summary.csv", index=False)
@@ -712,8 +855,8 @@ def run() -> Dict[str, pd.DataFrame]:
     severity_scenarios.to_csv(RESULTS_DIR / "severity_scenarios.csv", index=False)
     severity_actions.to_csv(RESULTS_DIR / "severity_action_frequency.csv", index=False)
 
-    selected_base, fallback_base, _ = select_actions(cube)
-    base_records = _selected_records(cube, selected_base, fallback_base)
+    selected_base, escalation_base, _ = select_actions(cube)
+    base_records = _selected_records(cube, selected_base, escalation_base)
     base_records.to_csv(RESULTS_DIR / "recomputed_base_selection.csv", index=False)
 
     create_figures(stats_df, weight_frequency, threshold_summary, proxy_summary)
@@ -731,7 +874,9 @@ def run() -> Dict[str, pd.DataFrame]:
         "weight_profiles": WEIGHT_PROFILES,
         "quality_threshold_grid": QUALITY_GRID,
         "safety_threshold_grid": SAFETY_GRID,
-        "proxy_increment_factors": PROXY_FACTORS,
+        "proxy_action_specific_samples": 2000,
+        "proxy_action_specific_factor_range": [0.50, 2.00],
+        "proxy_action_specific_seed": 20261121,
         "python": sys.version,
         "platform": platform.platform(),
         "numpy": np.__version__,
@@ -745,6 +890,7 @@ def run() -> Dict[str, pd.DataFrame]:
         "weight_summary": weight_summary,
         "global_weight_stability": global_scenario,
         "threshold_summary": threshold_summary,
+        "normalization_summary": normalization_summary,
         "proxy_summary": proxy_summary,
         "severity_actions": severity_actions,
         "base_records": base_records,

@@ -1,0 +1,122 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "selected_action",
+    "summary",
+    "tradeoffs",
+    "closest_feasible_alternative",
+    "governance_rejections",
+    "operator_attention",
+    "uncertainty_and_limits"
+  ],
+  "properties": {
+    "selected_action": {
+      "type": "string",
+      "enum": [
+        "repair_wait",
+        "bypass",
+        "degraded_mode",
+        "reschedule_only"
+      ]
+    },
+    "summary": {
+      "type": "string"
+    },
+    "tradeoffs": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 4,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "criterion",
+          "statement"
+        ],
+        "properties": {
+          "criterion": {
+            "type": "string",
+            "enum": [
+              "delay",
+              "energy",
+              "quality",
+              "safety"
+            ]
+          },
+          "statement": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "closest_feasible_alternative": {
+      "anyOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "action",
+            "comparison"
+          ],
+          "properties": {
+            "action": {
+              "type": "string",
+              "enum": [
+                "repair_wait",
+                "bypass",
+                "degraded_mode",
+                "reschedule_only"
+              ]
+            },
+            "comparison": {
+              "type": "string"
+            }
+          }
+        }
+      ]
+    },
+    "governance_rejections": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "action",
+          "reasons"
+        ],
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": [
+              "repair_wait",
+              "bypass",
+              "degraded_mode",
+              "reschedule_only"
+            ]
+          },
+          "reasons": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "incomplete_schedule",
+                "quality_threshold_exceeded",
+                "safety_threshold_exceeded"
+              ]
+            }
+          }
+        }
+      }
+    },
+    "operator_attention": {
+      "type": "string"
+    },
+    "uncertainty_and_limits": {
+      "type": "string"
+    }
+  }
+}

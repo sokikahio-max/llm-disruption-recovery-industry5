@@ -1,0 +1,2 @@
+study,scenario_key,method,repeat,field,sentence,token,action,metric,targets,expected,status,operator
+r1,synthetic:0,llm,5,operator_attention,Ensure that safety protocols remain strictly followed as the safety proxy is zero but based on experimental proxies.,zero,reschedule_only,,reschedule_only,None,unresolved,rounded_equal

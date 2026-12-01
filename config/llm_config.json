@@ -1,0 +1,41 @@
+{
+  "study_status": "completed_archived_r2",
+  "scenario_selection": {
+    "synthetic": [
+      0,
+      2,
+      4,
+      14,
+      28,
+      34
+    ],
+    "benchmark_derived": [
+      0,
+      2,
+      30,
+      36,
+      50,
+      56
+    ]
+  },
+  "repetitions_per_scenario": 5,
+  "model": "gpt-4.1-mini-2025-04-14",
+  "endpoint": "chat.completions",
+  "temperature": 0.2,
+  "max_output_tokens": 500,
+  "timeout_seconds": 90,
+  "max_retries": 2,
+  "pause_between_calls_seconds": 0.25,
+  "base_weights": {
+    "delay": 0.4,
+    "energy": 0.2,
+    "quality": 0.2,
+    "safety": 0.2
+  },
+  "quality_threshold": 0.1,
+  "safety_threshold": 0.08,
+  "pricing_reference_date": "2026-07-23",
+  "input_usd_per_million_tokens": 0.4,
+  "output_usd_per_million_tokens": 1.6,
+  "claim_guardrail": "Operational outcomes are produced by the deterministic governance-aware selector. The LLM is evaluated only as an explanation and advisory communication layer."
+}

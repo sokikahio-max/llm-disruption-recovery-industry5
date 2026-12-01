@@ -12,6 +12,7 @@ from typing import Any, Dict, List, Mapping, Optional, Tuple
 import json
 import os
 import time
+import math
 
 from recovery_simulation import DecisionResult, Scenario
 
@@ -45,6 +46,10 @@ def _round(value: Any, digits: int = 4) -> Any:
 
 def build_evidence_payload(scenario: Scenario, decision: DecisionResult) -> Dict[str, Any]:
     """Build the sole structured evidence supplied to an explanation method."""
+    if decision.selected_action is None or decision.selected_result is None:
+        raise ValueError(
+            "No operational action was released; explanation generation is replaced by human escalation."
+        )
     rows: List[Dict[str, Any]] = []
     for action, row in decision.action_table.iterrows():
         rejected_reasons: List[str] = []
@@ -59,7 +64,11 @@ def build_evidence_payload(scenario: Scenario, decision: DecisionResult) -> Dict
                 "action": action,
                 "feasible": bool(row["feasible"]),
                 "selected": bool(row["selected"]),
-                "score": _round(row["score"]),
+                "score": (
+                    _round(row["score"])
+                    if bool(row["feasible"]) and math.isfinite(float(row["score"]))
+                    else None
+                ),
                 "tardiness": _round(row["tardiness"], 3),
                 "energy_proxy": _round(row["energy"], 3),
                 "quality_exposure_proxy": _round(row["quality"]),
@@ -83,7 +92,7 @@ def build_evidence_payload(scenario: Scenario, decision: DecisionResult) -> Dict
             "quality_threshold": _round(decision.quality_threshold),
             "safety_threshold": _round(decision.safety_threshold),
             "deterministic_selected_action": decision.selected_action,
-            "fallback_used": decision.fallback_used,
+            "escalation_required": decision.escalation_required,
         },
         "candidate_actions": rows,
         "metric_notice": (
@@ -281,6 +290,8 @@ def ablation_records(scenario: Scenario, decision: DecisionResult) -> List[Dict[
     """Create aligned no-LLM/template/LLM-input records for one scenario."""
     payload = build_evidence_payload(scenario, decision)
     selected = decision.selected_result
+    if selected is None or decision.selected_action is None:
+        raise ValueError("Explanation ablation requires a released feasible action.")
     common = {
         "scenario_id": scenario.scenario_id,
         "selected_action": decision.selected_action,
@@ -288,7 +299,7 @@ def ablation_records(scenario: Scenario, decision: DecisionResult) -> List[Dict[
         "energy_proxy": selected.processing_energy,
         "quality_exposure_proxy": selected.quality_exposure,
         "safety_exposure_proxy": selected.safety_exposure,
-        "fallback_used": decision.fallback_used,
+        "escalation_required": decision.escalation_required,
     }
     return [
         {

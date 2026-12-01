@@ -5,7 +5,7 @@ LLM-based explanation/advisory evaluation is added in a later work package.
 
 Key design properties
 ---------------------
-* Paired scenarios: every policy receives exactly the same jobs and failure event.
+* Common recovery state: every policy starts from the same frozen nominal history at the failure time.
 * Four distinct recovery actions: repair_wait, bypass, degraded_mode,
   and reschedule_only.
 * Two explicit comparators: right_shift and reactive_edd.
@@ -43,6 +43,7 @@ POLICY_REACTIVE_EDD = "reactive_edd"
 POLICY_REACTIVE_SPT = "reactive_spt"
 POLICY_REACTIVE_MWKR = "reactive_mwkr"
 POLICY_REACTIVE_MIN_SLACK = "reactive_min_slack"
+POLICY_FEASIBLE_MIN_TARDINESS = "feasible_min_tardiness"
 
 DISPATCH_EDD = "edd"
 DISPATCH_SPT = "spt"
@@ -144,6 +145,9 @@ class Scenario:
     config: SimulationConfig
     nominal_machine_order: Mapping[int, Tuple[Tuple[int, int], ...]]
     seed: int
+    # Failure-free nominal schedule used to freeze a common pre-failure history.
+    # Provisional scenarios used to construct the nominal schedule leave this empty.
+    nominal_schedule: Tuple[ScheduledOperation, ...] = tuple()
 
 
 @dataclass(frozen=True)
@@ -209,13 +213,14 @@ class SimulationResult:
 @dataclass(frozen=True)
 class DecisionResult:
     scenario_id: int
-    selected_action: str
-    fallback_used: bool
+    selected_action: Optional[str]
+    escalation_required: bool
     weights: Mapping[str, float]
     quality_threshold: float
     safety_threshold: float
     action_table: pd.DataFrame
-    selected_result: SimulationResult
+    selected_result: Optional[SimulationResult]
+    action_results: Mapping[str, SimulationResult]
 
 
 # ---------------------------------------------------------------------------
@@ -304,6 +309,118 @@ def _operation_lookup(jobs: Sequence[JobSpec]) -> Dict[Tuple[int, int], Operatio
 
 def _job_lookup(jobs: Sequence[JobSpec]) -> Dict[int, JobSpec]:
     return {job.job_id: job for job in jobs}
+
+
+def select_failure_start_at_boundary(
+    starts: Sequence[float],
+    rng: np.random.Generator,
+    quantile_bounds: Tuple[float, float] = (0.25, 0.60),
+) -> float:
+    """Select an actual nominal operation-start event inside a percentile band.
+
+    Using a real start event rather than an interpolated quantile guarantees that
+    the failed machine is not part-way through an operation at the failure instant.
+    This makes the recovery state well defined and avoids allowing a failed-machine
+    operation to continue through the downtime window.
+    """
+    ordered = sorted(float(v) for v in starts)
+    if not ordered:
+        raise ValueError("At least one nominal start time is required.")
+    q_lo, q_hi = map(float, quantile_bounds)
+    if not 0.0 <= q_lo <= q_hi <= 1.0:
+        raise ValueError("Invalid quantile_bounds.")
+    if len(ordered) == 1:
+        return ordered[0]
+
+    last = len(ordered) - 1
+    lo_idx = int(math.floor(q_lo * last))
+    hi_idx = int(math.ceil(q_hi * last))
+    # Prefer a non-initial event when possible so the scenario contains a
+    # non-empty, shared production history before the disruption.
+    lo_idx = max(1, min(lo_idx, last))
+    hi_idx = max(lo_idx, min(hi_idx, last))
+    idx = int(rng.integers(lo_idx, hi_idx + 1))
+    return ordered[idx]
+
+
+def _frozen_prefix_state(
+    scenario: Scenario,
+) -> Tuple[
+    Dict[int, int],
+    Dict[int, float],
+    Dict[int, float],
+    set[Tuple[int, int]],
+    List[ScheduledOperation],
+    float,
+]:
+    """Return the identical state from which every recovery policy starts.
+
+    For a real disruption scenario, all nominal operations that *started before*
+    the failure instant are frozen and retained. Operations already in progress on
+    unaffected machines continue with their nominal completion times. Because the
+    failure is placed at a start-event boundary on the failed machine, no operation
+    on that machine is in progress when the failure occurs.
+
+    Provisional scenarios used to build a nominal schedule have no stored nominal
+    schedule and therefore start from time zero.
+    """
+    jobs = scenario.jobs
+    n_machines = len(scenario.config.machine_power)
+    if not scenario.nominal_schedule:
+        return (
+            {job.job_id: 0 for job in jobs},
+            {job.job_id: job.release_time for job in jobs},
+            {m: 0.0 for m in range(n_machines)},
+            set(),
+            [],
+            0.0,
+        )
+
+    tf = float(scenario.failure.start)
+    prefix = [
+        record for record in scenario.nominal_schedule
+        if record.start < tf - 1e-12
+    ]
+    prefix.sort(key=lambda r: (r.start, r.end, r.job_id, r.op_index))
+
+    scheduled_keys = {record.key for record in prefix}
+    op_index: Dict[int, int] = {job.job_id: 0 for job in jobs}
+    job_ready: Dict[int, float] = {job.job_id: job.release_time for job in jobs}
+    machine_ready: Dict[int, float] = {m: 0.0 for m in range(n_machines)}
+
+    by_job: Dict[int, List[ScheduledOperation]] = {}
+    for record in prefix:
+        by_job.setdefault(record.job_id, []).append(record)
+        machine_ready[record.executed_machine] = max(
+            machine_ready[record.executed_machine], record.end
+        )
+
+    for job in jobs:
+        records = sorted(by_job.get(job.job_id, []), key=lambda r: r.op_index)
+        if records:
+            expected = list(range(len(records)))
+            actual = [record.op_index for record in records]
+            if actual != expected:
+                raise RuntimeError(
+                    f"Frozen nominal prefix is not precedence-contiguous for job {job.job_id}: {actual}"
+                )
+            op_index[job.job_id] = len(records)
+            job_ready[job.job_id] = records[-1].end
+
+    # The failed machine must be idle at the failure instant. This invariant is
+    # guaranteed by start-event failure placement and checked defensively here.
+    crossing = [
+        record for record in prefix
+        if record.executed_machine == scenario.failure.machine
+        and record.start < tf - 1e-12
+        and record.end > tf + 1e-12
+    ]
+    if crossing:
+        raise RuntimeError(
+            "Failure occurs while an operation is still running on the failed machine."
+        )
+
+    return op_index, job_ready, machine_ready, scheduled_keys, list(prefix), tf
 
 
 def _priority_edd(job: JobSpec, op: OperationSpec, now: float, duration: float) -> Tuple[float, float, int, int]:
@@ -447,18 +564,20 @@ def simulate_action(
     job_by_id = _job_lookup(jobs)
     op_lookup = _operation_lookup(jobs)
 
-    op_index: Dict[int, int] = {job.job_id: 0 for job in jobs}
-    job_ready: Dict[int, float] = {job.job_id: job.release_time for job in jobs}
-    machine_ready: Dict[int, float] = {m: 0.0 for m in range(n_machines)}
-    scheduled_keys: set[Tuple[int, int]] = set()
+    (
+        op_index,
+        job_ready,
+        machine_ready,
+        scheduled_keys,
+        records,
+        now,
+    ) = _frozen_prefix_state(scenario)
     blocked_keys: set[Tuple[int, int]] = set()
-    records: List[ScheduledOperation] = []
 
-    # Right-shift uses the nominal failure-free machine sequence. Other actions
-    # use reactive EDD dispatch after the disruption.
+    # Repair-wait preserves the nominal failure-free machine sequence after the
+    # common frozen state. Other actions use the configured reactive dispatch rule.
     fixed_sequence = action == ACTION_REPAIR_WAIT
 
-    now = 0.0
     total_operations = sum(len(job.operations) for job in jobs)
     iterations = 0
 
@@ -599,7 +718,15 @@ def simulate_action(
         blocked_operations=len(blocked_keys),
         schedule=records,
         job_completion=completion,
-        diagnostics={"iterations": iterations, "scheduled_operations": len(records), "dispatch_rule": dispatch_rule},
+        diagnostics={
+            "iterations": iterations,
+            "scheduled_operations": len(records),
+            "dispatch_rule": dispatch_rule,
+            "recovery_start": float(scenario.failure.start) if scenario.nominal_schedule else 0.0,
+            "frozen_prefix_operations": sum(
+                record.start < scenario.failure.start - 1e-12 for record in records
+            ) if scenario.nominal_schedule else 0,
+        },
     )
     return result
 
@@ -669,8 +796,9 @@ def create_scenario(
     ]
     failed_machine = int(rng.choice(machine_candidates))
     starts = sorted(r.start for r in nominal_result.schedule if r.executed_machine == failed_machine)
-    quantile = float(rng.uniform(0.25, 0.60))
-    failure_start = float(np.quantile(starts, quantile))
+    failure_start = select_failure_start_at_boundary(
+        starts, rng, quantile_bounds=(0.25, 0.60)
+    )
     repair_duration = float(rng.integers(repair_duration_bounds[0], repair_duration_bounds[1] + 1))
 
     return Scenario(
@@ -680,6 +808,7 @@ def create_scenario(
         config=config,
         nominal_machine_order=nominal_order,
         seed=seed,
+        nominal_schedule=tuple(nominal_result.schedule),
     )
 
 
@@ -716,7 +845,12 @@ def evaluate_actions(
     safety_threshold: Optional[float] = None,
     dispatch_rule: str = DISPATCH_EDD,
 ) -> DecisionResult:
-    """Evaluate all four actions and select the minimum-score feasible action."""
+    """Evaluate all four actions and select the minimum-score feasible action.
+
+    Governance is applied before normalization. If no action both completes and
+    satisfies the quality/safety limits, no recommendation is released and the
+    case is flagged for authorized human review.
+    """
     normalized_weights = _normalize_weights(weights)
     q_threshold = scenario.config.quality_threshold if quality_threshold is None else float(quality_threshold)
     s_threshold = scenario.config.safety_threshold if safety_threshold is None else float(safety_threshold)
@@ -753,45 +887,53 @@ def evaluate_actions(
         & (table["max_safety_risk"] <= s_threshold + 1e-12)
     )
 
-    for source, target in (
-        ("tardiness", "delay_norm"),
-        ("energy", "energy_norm"),
-        ("quality", "quality_norm"),
-        ("safety", "safety_norm"),
-    ):
-        table[target] = _minmax(table[source])
+    # Governance is applied *before* normalization. Rejected or incomplete
+    # actions therefore cannot change the scale or ranking of admissible actions.
+    for target in ("delay_norm", "energy_norm", "quality_norm", "safety_norm"):
+        table[target] = np.nan
+    table["score"] = np.inf
 
-    table["score"] = (
-        normalized_weights["delay"] * table["delay_norm"]
-        + normalized_weights["energy"] * table["energy_norm"]
-        + normalized_weights["quality"] * table["quality_norm"]
-        + normalized_weights["safety"] * table["safety_norm"]
-    )
+    feasible_index = table.index[table["feasible"]].tolist()
+    if feasible_index:
+        for source, target in (
+            ("tardiness", "delay_norm"),
+            ("energy", "energy_norm"),
+            ("quality", "quality_norm"),
+            ("safety", "safety_norm"),
+        ):
+            table.loc[feasible_index, target] = _minmax(table.loc[feasible_index, source]).to_numpy()
 
-    feasible = table[table["feasible"]]
-    fallback_used = feasible.empty
-    if not feasible.empty:
-        selected = min(feasible.index, key=lambda action: (table.loc[action, "score"], action))
+        table.loc[feasible_index, "score"] = (
+            normalized_weights["delay"] * table.loc[feasible_index, "delay_norm"]
+            + normalized_weights["energy"] * table.loc[feasible_index, "energy_norm"]
+            + normalized_weights["quality"] * table.loc[feasible_index, "quality_norm"]
+            + normalized_weights["safety"] * table.loc[feasible_index, "safety_norm"]
+        )
+        selected: Optional[str] = min(
+            feasible_index, key=lambda action: (float(table.loc[action, "score"]), action)
+        )
+        escalation_required = False
+        selected_result: Optional[SimulationResult] = results[selected]
     else:
-        # Conservative deterministic fallback. Repair-wait is always attempted
-        # first; otherwise choose the action with the lowest max safety risk.
-        if results[ACTION_REPAIR_WAIT].completed:
-            selected = ACTION_REPAIR_WAIT
-        else:
-            selected = min(table.index, key=lambda action: (table.loc[action, "max_safety_risk"], action))
+        # Governance-preserving exceptional response: do not release an action
+        # that violates the configured limits or failed to complete.
+        selected = None
+        escalation_required = True
+        selected_result = None
 
-    table["selected"] = table.index == selected
+    table["selected"] = table.index == selected if selected is not None else False
     table = table.sort_values(["feasible", "score"], ascending=[False, True])
 
     return DecisionResult(
         scenario_id=scenario.scenario_id,
         selected_action=selected,
-        fallback_used=fallback_used,
+        escalation_required=escalation_required,
         weights=normalized_weights,
         quality_threshold=q_threshold,
         safety_threshold=s_threshold,
         action_table=table,
-        selected_result=results[selected],
+        selected_result=selected_result,
+        action_results=results,
     )
 
 
@@ -822,6 +964,11 @@ def run_paired_experiment(
         scenario = create_scenario(seed=seed0 + run, scenario_id=run, **scenario_kwargs)
         decision = evaluate_actions(scenario, weights=weights)
 
+        if decision.selected_result is None:
+            raise RuntimeError(
+                f"No feasible recovery action in base experiment scenario {scenario.scenario_id}; "
+                "the case must be escalated rather than scored as a released recommendation."
+            )
         baselines = {
             POLICY_RIGHT_SHIFT: simulate_action(scenario, ACTION_REPAIR_WAIT),
             POLICY_REACTIVE_EDD: simulate_action(scenario, ACTION_RESCHEDULE),
@@ -837,7 +984,7 @@ def run_paired_experiment(
                     "failure_start": scenario.failure.start,
                     "repair_duration": scenario.failure.duration,
                     "seed": scenario.seed,
-                    "fallback_used": decision.fallback_used if policy == "governance_aware" else False,
+                    "escalation_required": decision.escalation_required if policy == "governance_aware" else False,
                 }
             )
             policy_rows.append(row)
@@ -875,25 +1022,47 @@ def run_stronger_comparator_experiment(
             weights=weights,
             dispatch_rule=action_dispatch_rule,
         )
+        if decision.selected_result is None:
+            raise RuntimeError(
+                f"No feasible recovery action in base experiment scenario {scenario.scenario_id}; "
+                "the case must be escalated rather than scored as a released recommendation."
+            )
+
+        feasible_actions = decision.action_table.index[decision.action_table["feasible"]].tolist()
+        min_tardiness_action = min(
+            feasible_actions,
+            key=lambda action: (
+                float(decision.action_table.loc[action, "tardiness"]), action
+            ),
+        )
+        min_tardiness_result = decision.action_results[min_tardiness_action]
+
         comparators = {
             POLICY_RIGHT_SHIFT: simulate_action(scenario, ACTION_REPAIR_WAIT),
             POLICY_REACTIVE_EDD: simulate_action(scenario, ACTION_RESCHEDULE, DISPATCH_EDD),
             POLICY_REACTIVE_SPT: simulate_action(scenario, ACTION_RESCHEDULE, DISPATCH_SPT),
             POLICY_REACTIVE_MWKR: simulate_action(scenario, ACTION_RESCHEDULE, DISPATCH_MWKR),
             POLICY_REACTIVE_MIN_SLACK: simulate_action(scenario, ACTION_RESCHEDULE, DISPATCH_MIN_SLACK),
+            POLICY_FEASIBLE_MIN_TARDINESS: min_tardiness_result,
             "governance_aware_no_llm": decision.selected_result,
         }
         for policy, result in comparators.items():
             row = result.to_record()
+            if policy == "governance_aware_no_llm":
+                selected_action = decision.selected_action
+            elif policy == POLICY_FEASIBLE_MIN_TARDINESS:
+                selected_action = min_tardiness_action
+            else:
+                selected_action = result.policy
             row.update(
                 {
                     "policy": policy,
-                    "selected_action": decision.selected_action if policy == "governance_aware_no_llm" else result.policy,
+                    "selected_action": selected_action,
                     "failure_machine": scenario.failure.machine,
                     "failure_start": scenario.failure.start,
                     "repair_duration": scenario.failure.duration,
                     "seed": scenario.seed,
-                    "fallback_used": decision.fallback_used if policy == "governance_aware_no_llm" else False,
+                    "escalation_required": decision.escalation_required if policy == "governance_aware_no_llm" else False,
                     "dispatch_rule": result.diagnostics.get("dispatch_rule", "fixed_sequence"),
                 }
             )
@@ -1030,6 +1199,50 @@ def run_unit_tests() -> pd.DataFrame:
         assert (counts == 1).all()
         assert (policies.groupby("scenario_id")["repair_duration"].nunique() == 1).all()
 
+    def test_common_frozen_prefix() -> None:
+        scenario = create_scenario(37, scenario_id=37, n_jobs=10)
+        tf = scenario.failure.start
+        expected = [
+            r for r in scenario.nominal_schedule if r.start < tf - 1e-12
+        ]
+        expected = sorted(expected, key=lambda r: (r.start, r.end, r.job_id, r.op_index))
+        assert expected, "Test scenario should contain a non-empty pre-failure history."
+        for action in CANDIDATE_ACTIONS:
+            result = simulate_action(scenario, action)
+            actual = [r for r in result.schedule if r.start < tf - 1e-12]
+            actual = sorted(actual, key=lambda r: (r.start, r.end, r.job_id, r.op_index))
+            assert actual == expected, action
+            assert math.isclose(float(result.diagnostics["recovery_start"]), tf, abs_tol=1e-12)
+
+    def test_failed_machine_idle_at_failure_boundary() -> None:
+        scenario = create_scenario(41, scenario_id=41, n_jobs=10)
+        tf = scenario.failure.start
+        crossing = [
+            r for r in scenario.nominal_schedule
+            if r.executed_machine == scenario.failure.machine
+            and r.start < tf - 1e-12
+            and r.end > tf + 1e-12
+        ]
+        assert not crossing
+        assert any(
+            r.executed_machine == scenario.failure.machine
+            and math.isclose(r.start, tf, abs_tol=1e-12)
+            for r in scenario.nominal_schedule
+        )
+
+    def test_no_feasible_action_withholds_recommendation() -> None:
+        scenario = create_scenario(43, scenario_id=43, n_jobs=10)
+        decision = evaluate_actions(
+            scenario,
+            weights={"delay": 0.4, "energy": 0.2, "quality": 0.2, "safety": 0.2},
+            quality_threshold=0.0,
+            safety_threshold=0.0,
+        )
+        assert decision.escalation_required
+        assert decision.selected_action is None
+        assert decision.selected_result is None
+        assert not bool(decision.action_table["selected"].any())
+
     for name, fn in (
         ("generator reproducibility", test_generation_reproducible),
         ("all actions complete with valid schedules", test_all_actions_complete_and_valid),
@@ -1038,6 +1251,9 @@ def run_unit_tests() -> pd.DataFrame:
         ("governance threshold boundary", test_governance_boundary),
         ("deterministic action selection", test_deterministic_selection),
         ("paired scenario identity", test_paired_scenarios),
+        ("common frozen pre-failure history", test_common_frozen_prefix),
+        ("failed machine idle at failure boundary", test_failed_machine_idle_at_failure_boundary),
+        ("no feasible action withholds recommendation", test_no_feasible_action_withholds_recommendation),
     ):
         record(name, fn)
 

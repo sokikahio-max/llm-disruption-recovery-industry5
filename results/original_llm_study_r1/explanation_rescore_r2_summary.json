@@ -1,0 +1,12 @@
+{
+  "preserved_original_llm_calls": 60,
+  "rescored_schema_valid_llm_calls": 60,
+  "llm_mean_factual_reliability": 89.63506760728983,
+  "template_mean_factual_reliability": 100.0,
+  "llm_mean_numeric_grounding": 0.973425925925926,
+  "llm_mean_relational_consistency": 0.877063492063492,
+  "llm_calls_with_detected_factual_errors": 20,
+  "llm_runner_up_accuracy": 0.7833333333333333,
+  "llm_mean_flesch_reading_ease": 18.206591627380895,
+  "template_mean_flesch_reading_ease": 1.866505544506327
+}

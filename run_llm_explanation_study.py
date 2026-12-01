@@ -25,6 +25,7 @@ from explanation_evaluation import (
     estimate_cost_usd,
     generate_template_structured,
     pairwise_jaccard,
+    payload_hash,
     render_structured_explanation,
     score_as_dict,
     score_output,
@@ -44,16 +45,27 @@ def load_payloads() -> List[Dict[str, Any]]:
     return records
 
 
-def completed_keys() -> set[tuple[str, int]]:
+def completed_keys(payload_records: List[Dict[str, Any]], config: Mapping[str, Any]) -> set[tuple[str, int]]:
+    """Resume only when the stored call is tied to the exact same evidence."""
     keys: set[tuple[str, int]] = set()
+    hashes = {str(r["scenario_key"]): r["payload_hash"] for r in payload_records}
+    for r in payload_records:
+        if payload_hash(r["payload"]) != r["payload_hash"]:
+            raise ValueError(f"Evidence hash mismatch: {r['scenario_key']}")
     if not RAW_JSONL.exists():
         return keys
-    for line in RAW_JSONL.read_text().splitlines():
-        try:
-            row = json.loads(line)
-            keys.add((str(row["scenario_key"]), int(row["repeat"])))
-        except Exception:
+    for line in RAW_JSONL.read_text(encoding="utf-8").splitlines():
+        if not line.strip():
             continue
+        row = json.loads(line)
+        key = (str(row["scenario_key"]), int(row["repeat"]))
+        if key in keys or key[0] not in hashes or row.get("payload_hash") != hashes[key[0]]:
+            raise ValueError(f"Existing live-call record does not match frozen evidence: {key}. Preserve the records and use a separate run directory.")
+        if row.get("model") != config["model"] or float(row.get("temperature")) != float(config["temperature"]) or int(row.get("max_output_tokens")) != int(config["max_output_tokens"]):
+            raise ValueError(f"Existing call configuration differs: {key}")
+        if not 1 <= key[1] <= int(config["repetitions_per_scenario"]):
+            raise ValueError(f"Unexpected repetition: {key}")
+        keys.add(key)
     return keys
 
 
@@ -201,7 +213,7 @@ def main() -> None:
     client = OpenAI(api_key=api_key)
     payload_records = load_payloads()
     payload_lookup = {record["scenario_key"]: record["payload"] for record in payload_records}
-    done = completed_keys()
+    done = completed_keys(payload_records, config)
 
     for record in payload_records:
         scenario_key = record["scenario_key"]

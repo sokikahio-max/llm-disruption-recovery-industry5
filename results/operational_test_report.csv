@@ -1,0 +1,18 @@
+test,passed,details,suite
+generator reproducibility,True,,simulation core
+all actions complete with valid schedules,True,,simulation core
+one-time impact accounting,True,,simulation core
+bypass capability enforcement,True,,simulation core
+governance threshold boundary,True,,simulation core
+deterministic action selection,True,,simulation core
+paired scenario identity,True,,simulation core
+common frozen pre-failure history,True,,simulation core
+failed machine idle at failure boundary,True,,simulation core
+no feasible action withholds recommendation,True,,simulation core
+OR-Library parser dimensions,True,,integration
+benchmark dispatch schedules valid,True,,integration
+dispatch rules deterministic,True,,integration
+ablation operational identity,True,,integration
+template explanation grounding,True,,integration
+LLM output validator,True,,integration
+all incomplete simulations withhold recommendation,True,,integration

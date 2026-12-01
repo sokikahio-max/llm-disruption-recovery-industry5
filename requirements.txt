@@ -5,3 +5,4 @@ statsmodels>=0.14
 matplotlib>=3.8
 openai>=1.30
 tiktoken>=0.7
+pytest>=8.0

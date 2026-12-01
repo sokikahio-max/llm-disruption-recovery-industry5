@@ -54,7 +54,11 @@ def build_payload(
             "action": str(row["action"]),
             "feasible": bool(row["feasible"]),
             "selected": bool(row["selected"]),
-            "score": round(float(row["score"]), 6),
+            "score": (
+                round(float(row["score"]), 6)
+                if bool(row["feasible"]) and pd.notna(row["score"]) and float(row["score"]) != float("inf")
+                else None
+            ),
             "tardiness": round(float(row["tardiness"]), 6),
             "energy_proxy": round(float(row["energy"]), 6),
             "quality_exposure_proxy": round(float(row["quality"]), 6),
@@ -90,7 +94,7 @@ def build_payload(
             "quality_threshold": q_threshold,
             "safety_threshold": s_threshold,
             "deterministic_selected_action": str(selected["action"]),
-            "fallback_used": False,
+            "escalation_required": False,
         },
         "candidate_actions": candidates,
         "metric_notice": (

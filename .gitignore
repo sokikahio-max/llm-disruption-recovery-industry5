@@ -9,3 +9,5 @@ venv/
 .ipynb_checkpoints/
 .DS_Store
 Thumbs.db
+
+.pytest_cache/

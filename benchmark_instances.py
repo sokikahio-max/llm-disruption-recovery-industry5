@@ -27,6 +27,7 @@ from recovery_simulation import (
     Scenario,
     SimulationConfig,
     build_nominal_machine_order,
+    select_failure_start_at_boundary,
     simulate_action,
 )
 
@@ -241,7 +242,9 @@ def create_benchmark_scenario(
     q_lo, q_hi = failure_quantile_bounds
     if not 0 <= q_lo <= q_hi <= 1:
         raise ValueError("Invalid failure_quantile_bounds.")
-    failure_start = float(np.quantile(starts, float(rng.uniform(q_lo, q_hi))))
+    failure_start = select_failure_start_at_boundary(
+        starts, rng, quantile_bounds=(q_lo, q_hi)
+    )
 
     durations = np.array([r.duration for r in nominal_result.schedule], dtype=float)
     repair_duration = float(
@@ -260,6 +263,7 @@ def create_benchmark_scenario(
         config=config,
         nominal_machine_order=nominal_order,
         seed=disruption_seed,
+        nominal_schedule=tuple(nominal_result.schedule),
     )
 
 

@@ -1,0 +1,10 @@
+{
+  "live_llm_run_completed": false,
+  "reason": "OPENAI_API_KEY was not available in the execution environment.",
+  "prepared_scenarios": 12,
+  "planned_calls": 60,
+  "model": "gpt-4.1-mini-2025-04-14",
+  "temperature": 0.2,
+  "max_output_tokens": 500,
+  "next_command": "python run_llm_explanation_study.py"
+}

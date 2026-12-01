@@ -1,0 +1,13 @@
+scenario_key,method,repeat,schema_valid,selected_action_correct,runner_up_correct,governance_precision,governance_recall,governance_f1,criterion_coverage,numeric_grounding_ratio,unsupported_numeric_count,contradicted_numeric_count,unresolved_numeric_count,relational_consistency_ratio,factual_error_count,relation_review_flag_count,uncertainty_present,operator_attention_present,word_count,flesch_reading_ease,factual_reliability_score,validation_errors
+synthetic:0,template,0,True,True,True,1.0,1.0,1.0,1.0,1.0,0,0,0,1.0,0,0,True,True,152,1.8273889268626249,100.0,
+synthetic:2,template,0,True,True,True,1.0,1.0,1.0,1.0,1.0,0,0,0,1.0,0,0,True,True,152,1.9107530529172436,100.0,
+synthetic:3,template,0,True,True,True,1.0,1.0,1.0,1.0,1.0,0,0,0,1.0,0,0,True,True,152,1.9107530529172436,100.0,
+synthetic:6,template,0,True,True,True,1.0,1.0,1.0,1.0,1.0,0,0,0,1.0,0,0,True,True,152,1.9107530529172436,100.0,
+synthetic:16,template,0,True,True,True,1.0,1.0,1.0,1.0,1.0,0,0,0,1.0,0,0,True,True,152,1.9107530529172436,100.0,
+synthetic:84,template,0,True,True,True,1.0,1.0,1.0,1.0,1.0,0,0,0,1.0,0,0,True,True,152,1.8273889268626249,100.0,
+benchmark_derived:0,template,0,True,True,True,1.0,1.0,1.0,1.0,1.0,0,0,0,1.0,0,0,True,True,147,1.8051818181818362,100.0,
+benchmark_derived:19,template,0,True,True,True,1.0,1.0,1.0,1.0,1.0,0,0,0,1.0,0,0,True,True,152,1.9107530529172436,100.0,
+benchmark_derived:21,template,0,True,True,True,1.0,1.0,1.0,1.0,1.0,0,0,0,1.0,0,0,True,True,152,1.9107530529172436,100.0,
+benchmark_derived:43,template,0,True,True,True,1.0,1.0,1.0,1.0,1.0,0,0,0,1.0,0,0,True,True,152,1.8273889268626249,100.0,
+benchmark_derived:50,template,0,True,True,True,1.0,1.0,1.0,1.0,1.0,0,0,0,1.0,0,0,True,True,152,1.9107530529172436,100.0,
+benchmark_derived:56,template,0,True,True,True,1.0,1.0,1.0,1.0,1.0,0,0,0,1.0,0,0,True,True,147,1.7354465648855069,100.0,

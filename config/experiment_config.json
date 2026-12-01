@@ -1,0 +1,69 @@
+{
+  "base_weights": {
+    "delay": 0.4,
+    "energy": 0.2,
+    "quality": 0.2,
+    "safety": 0.2
+  },
+  "quality_threshold": 0.1,
+  "safety_threshold": 0.08,
+  "synthetic": {
+    "scenarios": 100,
+    "jobs": 20,
+    "machines": 5,
+    "operations_per_job": 4,
+    "alternative_machine_probability": 0.6,
+    "repair_duration_bounds": [
+      8,
+      24
+    ]
+  },
+  "benchmark_derived": {
+    "instances": [
+      "FT06",
+      "LA01",
+      "LA06"
+    ],
+    "replications_per_instance": 20,
+    "alternative_machine_probability": 0.5
+  },
+  "comparators": [
+    "right_shift",
+    "reactive_edd",
+    "reactive_spt",
+    "reactive_mwkr",
+    "reactive_min_slack",
+    "feasible_min_tardiness"
+  ],
+  "statistics": {
+    "bootstrap_resamples": 5000,
+    "primary_test": "Wilcoxon signed-rank",
+    "secondary_test": "paired t-test",
+    "multiple_testing": "Benjamini-Hochberg FDR"
+  },
+  "sensitivity": {
+    "global_weight_samples": 2000,
+    "quality_threshold_grid": [
+      0.04,
+      0.06,
+      0.08,
+      0.1,
+      0.12,
+      0.15
+    ],
+    "safety_threshold_grid": [
+      0.02,
+      0.04,
+      0.06,
+      0.08,
+      0.1,
+      0.12
+    ],
+    "proxy_independent_draws": 2000,
+    "proxy_multiplier_distribution": "independent uniform [0.50, 2.00] per non-repair-wait action and criterion",
+    "proxy_seed": 20261121
+  },
+  "failure_model": "common frozen nominal operation-start event",
+  "governance_normalization": "feasible actions only",
+  "empty_feasible_set": "withhold recommendation and escalate"
+}
